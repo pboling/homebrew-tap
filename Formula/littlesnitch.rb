@@ -10,30 +10,67 @@ class Littlesnitch < Formula
   depends_on :linux
 
   def install
+    home = buildpath/".home"
+    home.mkpath
+    ENV["HOME"] = home
     ENV.delete("RUSTUP_TOOLCHAIN")
+    ENV.delete("RUSTFLAGS")
+    ENV.delete("CARGO_BUILD_RUSTFLAGS")
+    ENV.delete("CARGO_ENCODED_RUSTFLAGS")
     ENV["CARGO_HOME"] = buildpath/".cargo-home"
     ENV["RUSTUP_HOME"] = buildpath/".rustup-home"
-    ENV["LIBCLANG_PATH"] = Formula["llvm"].opt_lib/"lib"
+    ENV["LIBCLANG_PATH"] = Formula["llvm"].opt_lib
     ENV["CC"] = Formula["llvm"].opt_bin/"clang"
     ENV["CXX"] = Formula["llvm"].opt_bin/"clang++"
-    ENV.prepend_path "PATH", Formula["llvm"].opt_bin
-    ENV.prepend_path "PATH", buildpath/".cargo-home/bin"
 
     cargo_home = Pathname(ENV["CARGO_HOME"])
     cargo_home.mkpath
     (cargo_home/"bin").mkpath
+    (buildpath/".cargo").mkpath
+
+    config = buildpath/".cargo/config.toml"
+    config_content = config.exist? ? config.read : +""
+    config_content << <<~EOS
+
+      [target.bpfel-unknown-none]
+      rustflags = ["-C", "target-cpu=generic"]
+    EOS
+    config.atomic_write(config_content)
+
+    build_env = [
+      "env", "-i",
+      "HOME=#{home}",
+      "PATH=#{[
+        cargo_home/"bin",
+        Formula["llvm"].opt_bin,
+        Formula["rustup"].opt_bin,
+        "/usr/bin",
+        "/bin",
+        "/usr/sbin",
+        "/sbin",
+      ].join(":")}",
+      "CARGO_HOME=#{cargo_home}",
+      "RUSTUP_HOME=#{ENV["RUSTUP_HOME"]}",
+      "LIBCLANG_PATH=#{Formula["llvm"].opt_lib}",
+      "CC=#{Formula["llvm"].opt_bin/"clang"}",
+      "CXX=#{Formula["llvm"].opt_bin/"clang++"}",
+      "RUSTFLAGS=",
+      "CARGO_BUILD_RUSTFLAGS=",
+      "CARGO_ENCODED_RUSTFLAGS=",
+      "RUSTUP_INIT_SKIP_PATH_CHECK=yes"
+    ]
 
     rustup = Formula["rustup"].opt_bin/"rustup-init"
-    system rustup, "-y", "--no-modify-path", "--default-toolchain", "stable", "--profile", "minimal"
+    system(*build_env, rustup, "-y", "--no-modify-path", "--default-toolchain", "stable", "--profile", "minimal")
 
     rustup_bin = cargo_home/"bin/rustup"
     %w[cargo rustc rustdoc rustfmt].each do |tool|
       ln_sf rustup_bin, cargo_home/"bin/#{tool}"
     end
 
-    system rustup_bin, "toolchain", "install", "nightly", "--component", "rust-src"
-    system cargo_home/"bin/cargo", "install", "bpf-linker", "--root", cargo_home
-    system cargo_home/"bin/cargo", "build", "--release"
+    system(*build_env, rustup_bin, "toolchain", "install", "nightly", "--component", "rust-src")
+    system(*build_env, cargo_home/"bin/cargo", "install", "bpf-linker", "--root", cargo_home)
+    system(*build_env, cargo_home/"bin/cargo", "build", "--release")
 
     libexec.install "target/release/demo-runner"
     pkgshare.install "blocked_hosts.txt", "blocked_domains.txt"
