@@ -46,7 +46,14 @@ sudo littlesnitch --cgroup-path /sys/fs/cgroup
 Requirements:
 
 - Linux with eBPF and BTF support
-- a compatible kernel for upstream `littlesnitch-linux`
+- a kernel version supported by upstream `littlesnitch-linux`
+
+Kernel compatibility note:
+
+- upstream currently documents support for Linux **6.12 through 6.19.0**
+- newer **6.19.x** kernels may reject the eBPF program during verifier checks
+- for example, a system on `6.19.7` can build and launch the CLI but still fail at
+  runtime with a verifier error such as `BPF program is too large`
 
 ## Documentation
 

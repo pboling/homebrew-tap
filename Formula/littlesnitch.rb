@@ -96,7 +96,8 @@ class Littlesnitch < Formula
           '' \
           'Notes:' \
           '  - root privileges are typically required to load and attach the eBPF programs' \
-          '  - Linux BTF/eBPF support is required'
+          '  - Linux BTF/eBPF support is required' \
+          '  - upstream currently documents support for kernels 6.12 through 6.19.0'
         exit 0
       fi
 
@@ -120,6 +121,9 @@ class Littlesnitch < Formula
 
       littlesnitch needs Linux with eBPF/BTF support and usually must be run as root:
         sudo #{opt_bin}/littlesnitch
+
+      Upstream currently documents support for Linux kernels 6.12 through 6.19.0.
+      Newer 6.19-series kernels may reject the eBPF program during verification.
 
       For usage help:
         #{opt_bin}/littlesnitch --help
