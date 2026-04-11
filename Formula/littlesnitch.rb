@@ -1,5 +1,5 @@
 class Littlesnitch < Formula
-  desc "Open-source demo runner for Little Snitch for Linux"
+  desc "Open-source Little Snitch for Linux demo runner CLI"
   homepage "https://github.com/obdev/littlesnitch-linux"
   url "https://github.com/obdev/littlesnitch-linux/archive/refs/tags/releases/1.0.0.tar.gz"
   sha256 "b568a8292c9269d6baf76a01bf81d2d0a8f43cc64069bc4da761a72b5f0cf9bd"
@@ -77,6 +77,36 @@ class Littlesnitch < Formula
 
     (bin/"littlesnitch").write <<~SH
       #!/bin/bash
+
+      if [[ "$1" == "--help" || "$1" == "-h" ]]; then
+        printf '%s\n' \
+          'little snitch for linux (homebrew formula)' \
+          '' \
+          'This formula installs the open-source demo runner CLI from:' \
+          '  https://github.com/obdev/littlesnitch-linux' \
+          '' \
+          'It does not install the full proprietary desktop GUI app, so no launcher or' \
+          'applications-menu entry is created.' \
+          '' \
+          'Usage:' \
+          '  sudo littlesnitch [--cgroup-path PATH]' \
+          '' \
+          'Options:' \
+          '  --cgroup-path PATH   cgroup mount to attach to (default: /sys/fs/cgroup)' \
+          '' \
+          'Notes:' \
+          '  - root privileges are typically required to load and attach the eBPF programs' \
+          '  - Linux BTF/eBPF support is required'
+        exit 0
+      fi
+
+      if [[ "${EUID:-$(id -u)}" -ne 0 ]]; then
+        echo "littlesnitch is the open-source demo runner CLI, not the desktop GUI app." >&2
+        echo "Run it with root privileges, for example: sudo littlesnitch" >&2
+        echo "Use 'littlesnitch --help' for details." >&2
+        exit 1
+      fi
+
       cd "#{pkgshare}" || exit 1
       exec "#{libexec}/demo-runner" "$@"
     SH
@@ -85,8 +115,14 @@ class Littlesnitch < Formula
 
   def caveats
     <<~EOS
-      littlesnitch needs Linux with eBPF support and usually must be run as root:
+      This formula installs the open-source demo runner CLI, not the full GUI app.
+      It will not create a desktop launcher or applications-menu entry.
+
+      littlesnitch needs Linux with eBPF/BTF support and usually must be run as root:
         sudo #{opt_bin}/littlesnitch
+
+      For usage help:
+        #{opt_bin}/littlesnitch --help
     EOS
   end
 
